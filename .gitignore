@@ -1,0 +1,28 @@
+# Data and model checkpoints: large, and rebuildable from scripts.
+# Ignore everything inside, but keep the empty folders (.gitkeep) so the layout is shared.
+data/**
+!data/**/
+!data/**/.gitkeep
+models/*
+!models/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets
+.env
+
+# Private project notes (instructions for Claude Code)
+CLAUDE.md

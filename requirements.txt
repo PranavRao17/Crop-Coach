@@ -1,0 +1,21 @@
+# Core
+numpy
+pandas
+scipy
+scikit-learn
+pillow
+matplotlib
+
+# Handcrafted features (contrib build includes cv2.saliency)
+opencv-contrib-python-headless
+
+# Deep model
+torch
+torchvision
+
+# Notebooks and app
+jupyter
+streamlit
+
+# Install our own code so `import cropcoach` works everywhere
+-e .
