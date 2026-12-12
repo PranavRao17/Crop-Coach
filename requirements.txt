@@ -13,6 +13,9 @@ opencv-contrib-python-headless
 torch
 torchvision
 
+# Tests
+pytest
+
 # Notebooks and app
 jupyter
 streamlit
