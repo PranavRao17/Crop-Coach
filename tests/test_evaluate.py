@@ -102,6 +102,7 @@ class FakePhoto:
     boxes: np.ndarray
     mos: np.ndarray
     center_index: int | None = None
+    full_index: int | None = None
     size: tuple = (100, 80)
 
     def load_image(self):
@@ -172,3 +173,72 @@ def test_compare_table():
     photos = make_photos(with_center=True)
     table = compare([evaluate(OracleScorer(photos), photos, "oracle"), evaluate(RandomScorer(), photos, "random")])
     assert list(table.index) == ["oracle", "random"]
+
+
+# ---- the uncropped photo is rated but never a model candidate ----
+
+class AreaScorer:
+    """Prefers bigger boxes: would always pick the full photo if it were offered."""
+
+    def score(self, image, boxes):
+        return boxes[:, 2] * boxes[:, 3]
+
+
+def photo_with_full(mos):
+    boxes = np.array([[0, 0, 100, 80], [10, 8, 80, 64], [0, 0, 60, 60], [40, 20, 50, 50]], dtype=float)
+    return FakePhoto("f", boxes, np.array(mos, dtype=float), center_index=1, full_index=0)
+
+
+def test_full_photo_never_offered_to_scorer():
+    seen = []
+
+    class Spy:
+        def score(self, image, boxes):
+            seen.append(boxes.copy())
+            return np.zeros(len(boxes))
+
+    p = photo_with_full([5.0, 3.0, 2.0, 1.0])
+    evaluate(Spy(), [p])
+    assert len(seen[0]) == 3 and not any((b == [0, 0, 100, 80]).all() for b in seen[0])
+
+
+def test_metrics_computed_over_crops_only():
+    # full photo has the highest MOS, but it is not a candidate: the best crop is the center (3.0)
+    p = photo_with_full([5.0, 3.0, 2.0, 1.0])
+    res = evaluate(AreaScorer(), [p]).per_photo.iloc[0]  # area picks the center crop (80x64)
+    assert res["n_candidates"] == 3
+    assert res["top1_quality"] == 1.0  # best among the 3 crops
+    assert res["srcc"] == pytest.approx(1.0)  # areas 5120 > 3600 > 2500 match MOS 3 > 2 > 1
+    assert res["picks_center"] == 1.0 and res["beats_center"] == 0.5
+    assert res["beats_original"] == 0.0  # the original (5.0) was better than any crop
+
+
+def test_beats_original():
+    assert evaluate(AreaScorer(), [photo_with_full([2.0, 4.0, 3.0, 1.0])]).summary["beats_original"] == 1.0
+    assert evaluate(AreaScorer(), [photo_with_full([4.0, 4.0, 3.0, 1.0])]).summary["beats_original"] == 0.5
+
+
+def test_center_index_remapped_when_full_is_after_it():
+    boxes = np.array([[10, 8, 80, 64], [0, 0, 60, 60], [0, 0, 100, 80], [40, 20, 50, 50]], dtype=float)
+    p = FakePhoto("g", boxes, np.array([3.0, 2.0, 5.0, 1.0]), center_index=0, full_index=2)
+    res = evaluate(AreaScorer(), [p]).per_photo.iloc[0]
+    assert res["picks_center"] == 1.0
+
+
+def test_beats_mos():
+    assert metrics.beats_mos([0, 1], [1.0, 3.0], 2.0) == 1.0
+    assert metrics.beats_mos([0, 1], [1.0, 2.0], 2.0) == 0.5
+    assert metrics.beats_mos([1, 0], [1.0, 3.0], 2.0) == 0.0
+
+
+# ---- paired comparison ----
+
+def test_paired_comparison():
+    import pandas as pd
+    from cropcoach.stats import paired_comparison
+    ids = [f"p{i}" for i in range(30)]
+    a = pd.DataFrame({"photo_id": ids, "srcc": np.linspace(0.5, 0.8, 30)})
+    b = pd.DataFrame({"photo_id": ids[::-1], "srcc": (np.linspace(0.5, 0.8, 30) - 0.1)[::-1]})  # order differs
+    r = paired_comparison(a, b, "srcc")
+    assert r["n_photos"] == 30 and r["mean_diff"] == pytest.approx(0.1)
+    assert r["a_better"] == 1.0 and r["ci_low"] == pytest.approx(0.1) and r["wilcoxon_p"] < 0.001

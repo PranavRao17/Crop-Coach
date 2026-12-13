@@ -93,3 +93,11 @@ def test_iou_known_values():
     a = np.array([0, 0, 10, 10.0])
     boxes = np.array([[0, 0, 10, 10], [5, 0, 10, 10], [20, 20, 5, 5]], dtype=float)
     np.testing.assert_allclose(iou(a, boxes), [1.0, 50 / 150, 0.0])
+
+
+def test_crops_drops_only_the_full_photo():
+    c = generate_candidates(blob_image(900, 600, 300, 300))
+    k = c.crops()
+    assert len(k) == len(c) - 1 and "full" not in k.kinds
+    assert k.kinds[:2] == ["center", "thirds"]
+    np.testing.assert_array_equal(k.boxes, c.boxes[1:])

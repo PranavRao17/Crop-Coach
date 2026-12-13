@@ -36,6 +36,7 @@ class Photo:
     boxes: np.ndarray  # (N, 4) float: x, y, width, height in pixels
     mos: np.ndarray  # (N,) float: mean opinion score of each crop
     center_index: int | None = None  # position of the center crop among boxes; None for GAICD
+    full_index: int | None = None  # position of the uncropped photo (rated, never a model candidate); None for GAICD
 
     def load_image(self) -> Image.Image:
         return Image.open(self.image_path).convert("RGB")

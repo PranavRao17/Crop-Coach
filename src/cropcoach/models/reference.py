@@ -41,3 +41,12 @@ class ThirdsScorer:
     def score(self, image, boxes: np.ndarray) -> np.ndarray:
         point = subject_point(saliency_map(image))
         return iou(np.array(thirds_box(*image.size, point), dtype=float), np.asarray(boxes, dtype=float))
+
+
+class LargestScorer:
+    """Prefers bigger crops (score = box area). Shows how much of a metric is explained by size alone:
+    on GAICD the best-rated crop is often simply the largest one."""
+
+    def score(self, image, boxes: np.ndarray) -> np.ndarray:
+        boxes = np.asarray(boxes, dtype=float)
+        return boxes[:, 2] * boxes[:, 3]

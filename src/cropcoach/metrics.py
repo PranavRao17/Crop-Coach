@@ -52,14 +52,16 @@ def top1_quality(scores, mos) -> float:
     return float(np.mean((mos[top_picks(scores)] - mos.min()) / spread))
 
 
-def beats_center(scores, mos, center_index: int) -> float:
-    """1 if the pick's MOS is above the center crop's, 0.5 on a tie, 0 below (expected over tied picks).
-
-    Picking the center crop itself is a tie, so it counts 0.5.
-    """
+def beats_mos(scores, mos, reference_mos: float) -> float:
+    """1 if the pick's MOS is above reference_mos, 0.5 on a tie, 0 below (expected over tied picks)."""
     scores, mos = _check(scores, mos)
-    diff = mos[top_picks(scores)] - mos[center_index]
+    diff = mos[top_picks(scores)] - reference_mos
     return float(np.mean(np.where(diff > 0, 1.0, np.where(diff == 0, 0.5, 0.0))))
+
+
+def beats_center(scores, mos, center_index: int) -> float:
+    """beats_mos against the center crop's MOS. Picking the center crop itself is a tie (0.5)."""
+    return beats_mos(scores, mos, float(np.asarray(mos, dtype=float)[center_index]))
 
 
 def picks_center(scores, center_index: int) -> float:

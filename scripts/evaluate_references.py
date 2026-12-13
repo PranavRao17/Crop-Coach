@@ -1,4 +1,4 @@
-"""Score the reference points (random, center, thirds) on GAICD val.
+"""Score the reference points (random, center, thirds, largest crop) on GAICD val.
 
 Writes results/val_references.csv (one row per scorer) and results/val_references_per_photo.csv.
 The random ranker is averaged over N_SEEDS seeds per photo, because one run is noisy.
@@ -10,7 +10,7 @@ import pandas as pd
 
 from cropcoach.data import PROJECT_ROOT, load_split
 from cropcoach.evaluate import EvalResult, compare, evaluate
-from cropcoach.models.reference import CenterScorer, RandomScorer, ThirdsScorer
+from cropcoach.models.reference import CenterScorer, LargestScorer, RandomScorer, ThirdsScorer
 
 N_SEEDS = 20
 OUT = PROJECT_ROOT / "results"
@@ -27,6 +27,7 @@ def main():
         EvalResult(f"random (mean of {N_SEEDS} seeds)", random_mean),
         evaluate(CenterScorer(), photos, "center crop (IoU)"),
         evaluate(ThirdsScorer(), photos, "thirds crop (IoU)"),
+        evaluate(LargestScorer(), photos, "largest crop"),
     ]
     table = compare(results)
     print(table.round(3).to_string())

@@ -55,6 +55,15 @@ class Candidates:
     def __len__(self) -> int:
         return len(self.kinds)
 
+    def crops(self) -> "Candidates":
+        """The candidates a model chooses among: everything except the uncropped photo.
+
+        The full photo is kept in the set for human rating (to measure "beats original"), but models
+        never score it: no training crop covers the whole photo (see cropcoach.evaluate).
+        """
+        keep = [i for i, k in enumerate(self.kinds) if k != "full"]
+        return Candidates(self.boxes[keep], [self.kinds[i] for i in keep])
+
 
 def iou(box: np.ndarray, boxes: np.ndarray) -> np.ndarray:
     """Intersection over union of one (x, y, w, h) box with each row of boxes."""
