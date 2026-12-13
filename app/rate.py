@@ -88,7 +88,7 @@ def main():
 
     cols = st.columns(5)
     for value, col in zip(LABELS, cols):
-        if col.button(LABELS[value], key=f"r{value}", use_container_width=True):
+        if col.button(LABELS[value], key=f"r{value}", width="stretch"):
             append_rating(rater, photo.photo_id, ci, value)
             st.rerun()
 

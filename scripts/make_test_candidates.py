@@ -1,4 +1,4 @@
-"""Prepare our test photos for rating: upright, resized, EXIF removed, 20 fixed candidates each.
+"""Prepare our test photos for rating: upright, resized, EXIF removed, 10 fixed candidates each.
 
 Put photos in data/raw/our_photos/ (JPEG or PNG; HEIC too if pillow-heif is installed), then run:
     python scripts/make_test_candidates.py
@@ -9,34 +9,20 @@ because ratings refer to their boxes by position. Only new photos are added.
 
 import re
 
-from PIL import Image, ImageOps
-
 from cropcoach.candidates import generate_candidates
+from cropcoach.imageprep import HEIC_OK, prepare
 from cropcoach.ratings import (CANDIDATES_PATH, PHOTOS_DIR, TEST_IMAGES_DIR, CandidatePhoto, load_candidates,
                                save_candidates)
 
-MAX_SIDE = 1024  # GAICD photos are at most 1024 px per side; keep ours on the same scale
+# 10 per photo (full, center, thirds, 7 grid), not the generator's default 20: halves rating time
+# while leaving 9 model candidates per photo, enough for a meaningful per-photo SRCC.
+N_CANDIDATES = 10
+
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".heic", ".heif"}
-
-try:  # iPhone photos are HEIC by default
-    from pillow_heif import register_heif_opener
-
-    register_heif_opener()
-    HEIC_OK = True
-except ImportError:
-    HEIC_OK = False
 
 
 def photo_id_for(path) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", path.stem)
-
-
-def prepare(path) -> Image.Image:
-    """Open, rotate upright using the EXIF orientation, convert to RGB and shrink to MAX_SIDE."""
-    with Image.open(path) as im:
-        im = ImageOps.exif_transpose(im).convert("RGB")
-    im.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)  # only ever shrinks
-    return im
 
 
 def main():
@@ -61,7 +47,7 @@ def main():
             continue
         image = prepare(f)
         image.save(TEST_IMAGES_DIR / f"{pid}.jpg", quality=95)  # saved without EXIF (no GPS)
-        cands = generate_candidates(image)
+        cands = generate_candidates(image, n=N_CANDIDATES)
         added.append(CandidatePhoto(pid, f"{pid}.jpg", image.width, image.height,
                                     cands.boxes.astype(int).tolist(), cands.kinds))
         print(f"{pid}: {image.width}x{image.height}, {len(cands)} candidates")
